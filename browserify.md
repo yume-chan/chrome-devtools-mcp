@@ -226,6 +226,11 @@ changed file, not its transitive dependencies.
   Imports the separated rejection handler.
 - [package.json](./package.json) and [package-lock.json](./package-lock.json)
   — Removed memfs and its transitive dependencies.
+- The `chrome-devtools-mcp-v1.14.0` tag merge updates the MCP SDK, Puppeteer,
+  DevTools frontend submodule, and tool implementations. Browser-only
+  filesystem, HTTP, and module adaptations were replayed over the tag so
+  computed CSS is reported as unavailable in the browser-hosted build rather
+  than introducing Node-only dependencies.
 - [tests/utils/bytes.test.ts](./tests/utils/bytes.test.ts) and
   [tests/utils/files.test.ts](./tests/utils/files.test.ts) — Added focused
   tests for Web API base64 encoding and memory path/read/write behavior.
@@ -271,6 +276,10 @@ changed file, not its transitive dependencies.
 
 ## Validation
 
+- `chrome-devtools-mcp-v1.14.0` merge — `npm run build` passed after replaying
+  browser filesystem and bundle adaptations and aligning the DevTools
+  submodule.
+- `npm run test` — exited successfully.
 - `npm run format` — passed.
 - `npm run build` — passed.
 - Heap snapshot build — `npm run build` passed after restoring the memory tool
