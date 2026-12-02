@@ -4,41 +4,42 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type {ReadonlyServerConfig} from './config/ServerConfig.js';
-import {DevToolsCommentBridge} from './devtools/DevToolsCommentBridge.js';
-import {
-  createTargetUniverse,
-  type TargetUniverse,
-} from './devtools/DevtoolsUtils.js';
 import {
   ConsoleCollector,
   NetworkCollector,
   type ListenerMap,
   type UncaughtError,
 } from './collectors/PageCollector.js';
-import type {Logpoint, LogpointOptions} from './LogpointManager.js';
+import type {ReadonlyServerConfig} from './config/ServerConfig.js';
+import {DevToolsCommentBridge} from './devtools/DevToolsCommentBridge.js';
+import {
+  createTargetUniverse,
+  type TargetUniverse,
+} from './devtools/DevtoolsUtils.js';
 import {LogpointManager} from './LogpointManager.js';
-import {TextSnapshot} from './TextSnapshot.js';
 import {
   NetworkOverrideManager,
-  type NetworkOverride,
   type NetworkMockFilter,
   type NetworkMockInput,
+  type NetworkOverride,
 } from './NetworkOverrideManager.js';
+import {TextSnapshot} from './TextSnapshot.js';
 import {
-  type Locator,
-  PredefinedNetworkConditions,
+  DevTools,
+  type ConsoleMessage,
   type Dialog,
   type ElementHandle,
   type Frame,
+  type HTTPRequest,
+  type Locator,
+  type Page,
+  type Protocol,
+  type Target,
   type Viewport,
   type WebMCPTool,
-  type Protocol,
-  type Page,
-  type Target,
-  type ConsoleMessage,
-  type HTTPRequest,
-  DevTools,
+} from './third_party/browser.js';
+import {
+  PredefinedNetworkConditions,
   type JSONSchema7Definition,
   type RunnerResult,
 } from './third_party/index.js';
@@ -46,7 +47,7 @@ import type {ToolGroups} from './tools/thirdPartyDeveloper.js';
 import type {
   ContextPage,
   DevToolsData,
-  MatchedStyles,
+  ElementCssStyles,
   Response,
   WebAuthnAuthenticatorConfig,
   WebAuthnAuthenticatorState,
@@ -61,11 +62,12 @@ import type {
 } from './types.js';
 import {getErrorMessage} from './utils/errorHandling.js';
 import {logger} from './utils/logger.js';
+import type {Logpoint, LogpointOptions} from './utils/logpoint.js';
 import {
   getNetworkMultiplierFromString,
   WaitForHelper,
-  type WaitForEventsResult,
   type DialogAction,
+  type WaitForEventsResult,
 } from './utils/WaitForHelper.js';
 
 const WEBAUTHN_PROTOCOLS = {
@@ -1282,7 +1284,7 @@ export class McpPage implements ContextPage {
     }
   }
 
-  async getMatchedStylesForUid(uid: string): Promise<MatchedStyles> {
+  async getCssStylesForUid(uid: string): Promise<ElementCssStyles> {
     if (!this.textSnapshot) {
       throw new Error(
         `No snapshot found for page ${this.id ?? '?'}. Use take_snapshot to capture one.`,
@@ -1337,14 +1339,22 @@ export class McpPage implements ContextPage {
       );
     }
 
-    const matchedStyles = await cssModel.getMatchedStyles(targetElement.id);
+    const [matchedStyles, computedStyles] = await Promise.all([
+      cssModel.getMatchedStyles(targetElement.id),
+      cssModel.getComputedStyle(targetElement.id),
+    ]);
     if (!matchedStyles) {
       throw new Error(
         `Could not retrieve matched styles for element with uid "${uid}".`,
       );
     }
+    if (!computedStyles) {
+      logger?.(
+        `Could not retrieve computed styles for element with uid ${uid}.`,
+      );
+    }
 
-    return matchedStyles;
+    return {matchedStyles, computedStyles};
   }
 
   async getDevToolsData(): Promise<DevToolsData> {

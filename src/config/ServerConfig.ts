@@ -206,14 +206,6 @@ export class ServerConfig implements ReadonlyServerConfig {
         resolvedArgs.allowUnrestrictedPaths = true;
         resolvedArgs.filesystemRoot = undefined;
       }
-      const connectsToExistingBrowser =
-        resolvedArgs.browserUrl || resolvedArgs.wsEndpoint;
-      if (
-        resolvedArgs.categoryExtensions === undefined &&
-        !connectsToExistingBrowser
-      ) {
-        resolvedArgs.categoryExtensions = true;
-      }
     }
 
     if (

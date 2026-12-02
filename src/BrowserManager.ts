@@ -5,7 +5,12 @@
  */
 
 import type {ReadonlyServerConfig} from './config/ServerConfig.js';
-import {Mutex, puppeteer, type Browser} from './third_party/index.js';
+import type {
+  Browser,
+  ConnectOptions,
+  Puppeteer,
+} from './third_party/browser.js';
+import {loadBrowser, Mutex} from './third_party/index.js';
 import {
   logger,
   puppeteerLogger,
@@ -19,6 +24,15 @@ import {isAllowedUrl} from './utils/url.js';
  * reference (`!==`) — see BrowserManager#abandonPendingAttempt().
  */
 class BrowserAttempt {}
+
+/**
+ * Loads Puppeteer and stops it from following symlinks when it reads or
+ * writes files, before each launch or connect.
+ */
+async function loadPuppeteer(): Promise<Puppeteer> {
+  const {puppeteer} = await loadBrowser();
+  return puppeteer;
+}
 
 export interface BrowserManagerLike {
   ensureBrowser(): Promise<Browser>;
@@ -139,7 +153,7 @@ export class BrowserManager implements BrowserManagerLike {
       categoryExtensions: enableExtensions,
     } = this.#config.resolved;
 
-    const connectOptions: Parameters<typeof puppeteer.connect>[0] = {
+    const connectOptions: ConnectOptions = {
       targetFilter: BrowserManager.makeTargetFilter(enableExtensions),
       defaultViewport: null,
       handleDevToolsAsPage: true,
@@ -160,6 +174,7 @@ export class BrowserManager implements BrowserManagerLike {
       'Connecting Puppeteer to ',
       JSON.stringify(redactConnectOptionsForLogging(connectOptions)),
     );
+    const puppeteer = await loadPuppeteer();
     try {
       const connected = await puppeteer.connect(connectOptions);
       logger?.('Connected Puppeteer');

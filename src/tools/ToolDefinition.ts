@@ -6,47 +6,45 @@
 
 import {categoryToFlagName} from '../config/category-options.js';
 import type {ParsedArguments} from '../config/mcp-options.js';
+import type {
+  HeapSnapshotAggregateData,
+  HeapSnapshotDiff,
+  HeapSnapshotDetailedClassDiff,
+  DuplicateStringGroup,
+  HeapEdgesQueryOptions,
+  HeapQueryOptions,
+} from '../processors/HeapSnapshotManager.js';
+import type {McpPage} from '../McpPage.js';
+import type {Logpoint, LogpointOptions} from '../utils/logpoint.js';
 import type {DevToolsCommentBridge} from '../devtools/DevToolsCommentBridge.js';
 import type {CssFormatterOptions} from '../formatters/CssFormatter.js';
 import type {
   ContextFilterOptions,
   HeapSnapshotFormatOptions,
 } from '../formatters/HeapSnapshotFormatter.js';
-import type {Logpoint, LogpointOptions} from '../LogpointManager.js';
-import type {McpPage} from '../McpPage.js';
 import type {McpWorker} from '../McpWorker.js';
 import type {
   NetworkMockFilter,
   NetworkMockInput,
   NetworkOverride,
 } from '../NetworkOverrideManager.js';
+import {zod, type Flags, type RunnerResult} from '../third_party/index.js';
 import type {
-  DuplicateStringGroup,
-  HeapEdgesQueryOptions,
-  HeapQueryOptions,
-  HeapSnapshotAggregateData,
-  HeapSnapshotDetailedClassDiff,
-  HeapSnapshotDiff,
-} from '../processors/HeapSnapshotManager.js';
+  Dialog,
+  ElementHandle,
+  Extension,
+  GetPWAStateOptions,
+  InstallPWAOptions,
+  LaunchPWAOptions,
+  PWAState,
+  UninstallPWAOptions,
+  Viewport,
+  DevTools,
+  Protocol,
+  Page,
+  WebMCPTool,
+} from '../third_party/browser.js';
 import type {InsightName, TraceResult} from '../processors/PerformanceTrace.js';
-import {
-  zod,
-  type DevTools,
-  type Dialog,
-  type ElementHandle,
-  type Extension,
-  type Flags,
-  type GetPWAStateOptions,
-  type InstallPWAOptions,
-  type LaunchPWAOptions,
-  type Page,
-  type Protocol,
-  type PWAState,
-  type RunnerResult,
-  type UninstallPWAOptions,
-  type Viewport,
-  type WebMCPTool,
-} from '../third_party/index.js';
 import type {
   CD4ACommentThread,
   ForcedColors,
@@ -91,9 +89,10 @@ export type FileVerificationOption =
  *   state or that is not reviewed for page-only access.
  * - `'page'`: the queue of the page named by `pageId`, a child of the
  *   context queue. Tools on different pages run at the same time; tools on
- *   one page and `'exclusive'` tools wait. Without page id routing the call
- *   runs on the context queue. Only for page-scoped tools whose handler
- *   touches the target page and no browser-global state.
+ *   one page and `'exclusive'` tools wait. Without page id routing, or
+ *   when no page has this id, the call runs on the context queue. Only for
+ *   page-scoped tools whose handler touches the target page and no
+ *   browser-global state.
  * - `'none'`: no queue. The tool runs at the same time as any other tool.
  *   For browserless tools, whose data guards itself (see
  *   `HeapSnapshotManager`), and for page tools that only read page state
@@ -292,6 +291,7 @@ export interface Response {
       resourceTypes?: string[];
       includePreservedRequests?: boolean;
       networkRequestIdInDevToolsUI?: number;
+      serviceWorkerId?: string;
     },
   ): void;
   setIncludeConsoleData(
@@ -309,16 +309,23 @@ export interface Response {
    */
   includeConsoleErrorsFrom(page: ContextPage): void;
   setIncludeCssStyles(
-    matchedStyles: MatchedStyles,
+    styles: ElementCssStyles,
     options: CssFormatterOptions & PaginationOptions,
   ): void;
   includeSnapshot(params?: SnapshotParams): void;
   attachImage(value: ImageContentData): void;
   attachNetworkRequest(
     reqId: number,
-    options?: {requestFilePath?: string; responseFilePath?: string},
+    options?: {
+      requestFilePath?: string;
+      responseFilePath?: string;
+      serviceWorkerId?: string;
+    },
   ): void;
-  attachConsoleMessage(msgid: number): void;
+  attachConsoleMessage(
+    msgid: number,
+    options?: {serviceWorkerId?: string},
+  ): void;
   attachWebAuthnAuthenticator(
     authenticator: WebAuthnAuthenticatorState | undefined,
   ): void;
@@ -473,6 +480,12 @@ export type BrowserlessContext = Readonly<{
 }>;
 
 export type MatchedStyles = DevTools.CSSMatchedStyles.CSSMatchedStyles;
+export type ComputedStyles = ReadonlyMap<string, string>;
+
+export interface ElementCssStyles {
+  matchedStyles: MatchedStyles;
+  computedStyles?: ComputedStyles | null;
+}
 
 export type WebAuthnProtocol = 'ctap2' | 'u2f';
 export type WebAuthnTransport = 'internal' | 'usb' | 'nfc' | 'ble' | 'hybrid';
@@ -512,7 +525,7 @@ export type ContextPage = Readonly<{
   init(options?: {emulateFocus?: boolean}): Promise<void>;
   getAXNodeByUid(uid: string): TextSnapshotNode | undefined;
   getElementByUid(uid: string): Promise<ElementHandle<Element>>;
-  getMatchedStylesForUid(uid: string): Promise<MatchedStyles>;
+  getCssStylesForUid(uid: string): Promise<ElementCssStyles>;
   configureWebAuthn(
     config: WebAuthnAuthenticatorConfig,
   ): Promise<WebAuthnAuthenticatorState | undefined>;

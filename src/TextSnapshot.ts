@@ -9,7 +9,7 @@ import type {
   Protocol,
   SerializedAXNode,
   ElementHandle,
-} from './third_party/index.js';
+} from './third_party/browser.js';
 import type {DevToolsData} from './tools/ToolDefinition.js';
 import type {TextSnapshotNode} from './types.js';
 import {logger} from './utils/logger.js';
@@ -114,6 +114,7 @@ export class TextSnapshot {
               .filter(child => !isLayoutOnlyNode(child))
               .map(child => assignIds(child))
           : [],
+        loaderId: '',
       };
 
       // The AXNode for an option doesn't contain its `value`.
@@ -235,8 +236,9 @@ export class TextSnapshot {
         id,
         backendNodeId,
         children: [],
+        // Callers dispose their handle, so keep the page-owned one alive.
         loaderId: '',
-        elementHandle: async () => handle,
+        elementHandle: () => handle.evaluateHandle(element => element),
       };
       return extraNode;
     };

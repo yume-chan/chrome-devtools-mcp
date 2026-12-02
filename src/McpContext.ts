@@ -5,7 +5,7 @@
  */
 
 import type {UncaughtError} from './collectors/PageCollector.js';
-import {ServiceWorkerConsoleCollector} from './collectors/ServiceWorkerCollector.js';
+import {ServiceWorkerCollector} from './collectors/ServiceWorkerCollector.js';
 import type {ParsedArguments} from './config/mcp-options.js';
 import type {ReadonlyServerConfig} from './config/ServerConfig.js';
 import {overrideDevToolsGlobals} from './devtools/DevtoolsUtils.js';
@@ -23,7 +23,6 @@ import type {
 import type {TraceResult} from './processors/PerformanceTrace.js';
 import {
   Locator,
-  Mutex,
   type Browser,
   type BrowserContext,
   type Connection,
@@ -31,6 +30,7 @@ import {
   type DevTools,
   type Extension,
   type GetPWAStateOptions,
+  type HTTPRequest,
   type InstallPWAOptions,
   type LaunchPWAOptions,
   type Page,
@@ -38,7 +38,8 @@ import {
   type PWAState,
   type Target,
   type UninstallPWAOptions,
-} from './third_party/index.js';
+} from './third_party/browser.js';
+import {Mutex} from './third_party/index.js';
 import {ToolCategory} from './tools/categories.js';
 import {
   CLOSE_PAGE_ERROR,
@@ -53,8 +54,8 @@ import type {Logger} from './types.js';
 import {isDeepStrictEqual} from './utils/deepEqual.js';
 import {redactUrlForLogging} from './utils/logger.js';
 import {
-  type Environment,
   memoryEnvironment,
+  type Environment,
 } from './utils/memory-file-system.js';
 import {
   fetchWithValidatedRedirects,
@@ -172,7 +173,7 @@ export class McpContext implements Context, BrowserlessContext {
   #selectedPageFallback?: {wasClosed: boolean};
   #selectedPageFallbackRead = false;
 
-  #serviceWorkerConsoleCollector?: ServiceWorkerConsoleCollector;
+  #serviceWorkerCollector?: ServiceWorkerCollector;
 
   #reconnectNotice = false;
 
@@ -183,6 +184,7 @@ export class McpContext implements Context, BrowserlessContext {
   #options: McpContextOptions;
   #heapSnapshotManager: HeapSnapshotManager;
   #environment: Environment;
+
   private constructor(
     logger: Logger,
     options: McpContextOptions,
@@ -348,8 +350,8 @@ export class McpContext implements Context, BrowserlessContext {
   }
 
   async #initBrowserState(browser: Browser): Promise<void> {
-    const collector = new ServiceWorkerConsoleCollector(browser);
-    this.#serviceWorkerConsoleCollector = collector;
+    const collector = new ServiceWorkerCollector(browser);
+    this.#serviceWorkerCollector = collector;
     // All listeners are registered synchronously, before the first await. If
     // this call hangs and is abandoned by the tool-call timeout, a later call
     // that installs a different browser removes them in #resetBrowserState().
@@ -374,7 +376,7 @@ export class McpContext implements Context, BrowserlessContext {
     this.#browser?.off('targetcreated', this.#onTargetCreated);
     this.#browser?.off('targetdestroyed', this.#onTargetDestroyed);
 
-    this.#serviceWorkerConsoleCollector?.dispose();
+    this.#serviceWorkerCollector?.dispose();
     for (const mcpPage of this.#allMcpPages()) {
       this.#disposeMcpPage(mcpPage);
     }
@@ -389,7 +391,7 @@ export class McpContext implements Context, BrowserlessContext {
     this.#selectedPageFallback = undefined;
     this.#selectedPageFallbackRead = false;
     this.#traceResults = [];
-    this.#serviceWorkerConsoleCollector = undefined;
+    this.#serviceWorkerCollector = undefined;
     this.#browser = undefined;
     this.#browserReady = undefined;
   }
@@ -613,8 +615,12 @@ export class McpContext implements Context, BrowserlessContext {
     return notice;
   }
 
+  #findPageById(pageId: number): McpPage | undefined {
+    return this.#mcpPages.values().find(mcpPage => mcpPage.id === pageId);
+  }
+
   getPageById(pageId: number): McpPage {
-    const page = this.#mcpPages.values().find(mcpPage => mcpPage.id === pageId);
+    const page = this.#findPageById(pageId);
     if (!page) {
       throw new Error('No page found');
     }
@@ -622,13 +628,16 @@ export class McpContext implements Context, BrowserlessContext {
   }
 
   /**
-   * The queue for tasks on page `pageId`. The queue exists before the page
-   * does, so a tool call can enter it before the browser connects. It is a
-   * child of {@link taskQueue}.
+   * The queue for tasks on page `pageId`, a child of {@link taskQueue}.
+   * Returns {@link taskQueue} when no page has this id, for example before
+   * the browser connects. No queue is stored for such an id.
    */
   pageTaskQueue(pageId: number): TaskQueue {
     let queue = this.#pageTaskQueues.get(pageId);
     if (!queue) {
+      if (!this.#findPageById(pageId)) {
+        return this.taskQueue;
+      }
       queue = this.#taskRunner.createQueue(this.taskQueue);
       this.#pageTaskQueues.set(pageId, queue);
     }
@@ -709,15 +718,48 @@ export class McpContext implements Context, BrowserlessContext {
     return Array.from(this.#workers.values());
   }
 
+  #getServiceWorkerExtensionId(serviceWorkerId: string): string {
+    const worker = this.getWorkerById(serviceWorkerId);
+    if (worker?.type !== 'service_worker') {
+      throw new Error(
+        `Service worker ${serviceWorkerId} not found. Call list_pages to get the current sw-N IDs.`,
+      );
+    }
+    return new URL(worker.url).hostname;
+  }
+
   getServiceWorkerConsoleData(
     serviceWorkerId: string,
   ): Array<ConsoleMessage | UncaughtError> {
-    const worker = this.getWorkerById(serviceWorkerId);
-    if (worker?.type !== 'service_worker') {
-      throw new Error('Service worker not found.');
+    const extensionId = this.#getServiceWorkerExtensionId(serviceWorkerId);
+    return this.#serviceWorkerCollector?.console.getData(extensionId) ?? [];
+  }
+
+  getServiceWorkerConsoleMessageById(
+    serviceWorkerId: string,
+    msgid: number,
+  ): ConsoleMessage | UncaughtError {
+    const extensionId = this.#getServiceWorkerExtensionId(serviceWorkerId);
+    if (!this.#serviceWorkerCollector) {
+      throw new Error('Service worker console data is not available.');
     }
-    const extensionId = new URL(worker.url).hostname;
-    return this.#serviceWorkerConsoleCollector?.getData(extensionId) ?? [];
+    return this.#serviceWorkerCollector.console.getById(extensionId, msgid);
+  }
+
+  getServiceWorkerNetworkData(serviceWorkerId: string): HTTPRequest[] {
+    const extensionId = this.#getServiceWorkerExtensionId(serviceWorkerId);
+    return this.#serviceWorkerCollector?.network.getData(extensionId) ?? [];
+  }
+
+  getServiceWorkerNetworkRequestById(
+    serviceWorkerId: string,
+    reqid: number,
+  ): HTTPRequest {
+    const extensionId = this.#getServiceWorkerExtensionId(serviceWorkerId);
+    if (!this.#serviceWorkerCollector) {
+      throw new Error('Service worker network data is not available.');
+    }
+    return this.#serviceWorkerCollector.network.getById(extensionId, reqid);
   }
 
   #getBrowserContextToNameMap(): Map<BrowserContext, string> {

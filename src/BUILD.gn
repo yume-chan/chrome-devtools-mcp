@@ -32,6 +32,7 @@ ts_library("third_party") {
   no_js_emit = true
 
   sources = [
+    "third_party/browser.ts",
     "third_party/cli.ts",
     "third_party/devtools-formatter-worker.ts",
     "third_party/devtools-heap-snapshot-worker.ts",
@@ -98,7 +99,24 @@ template("third_party_bundle") {
 
 third_party_bundle("third_party_index_bundle") {
   entrypoint_name = "index"
-  output_file_name = "index.js"
+  external = [
+    # Separate files in the same directory.
+    "./browser.js",
+  ]
+}
+
+third_party_bundle("third_party_browser_bundle") {
+  entrypoint_name = "browser"
+  node_require_shim = true
+  external = [
+    # Separate files in the same directory.
+    "./index.js",
+  ]
+}
+
+third_party_bundle("third_party_cli_bundle") {
+  entrypoint_name = "cli"
+  node_require_shim = true
 }
 
 third_party_bundle("third_party_formatter_worker_bundle") {
@@ -116,7 +134,7 @@ action("third_party_notices") {
   _script = "//scripts/generate-third-party-notices.ts"
   _third_party_gen_dir = "$target_gen_dir/third_party"
   _bundles = [
-    "third_party_index_bundle",
+    "third_party_browser_bundle",
     "third_party_formatter_worker_bundle",
     "third_party_heap_snapshot_worker_bundle",
     "third_party_index_bundle",
@@ -192,6 +210,7 @@ ts_library("mcp_lib") {
     "formatters/RemoteObjectFormatter.ts",
     "formatters/SnapshotFormatter.ts",
     "formatters/WebAuthnFormatter.ts",
+    "formatters/constants.ts",
     "index.ts",
     "processors/ChunkedTraceParser.ts",
     "processors/HeapSnapshotManager.ts",
@@ -231,6 +250,7 @@ ts_library("mcp_lib") {
     "utils/id.ts",
     "utils/keyboard.ts",
     "utils/logger.ts",
+    "utils/logpoint.ts",
     "utils/memory-file-system-browser.ts",
     "utils/memory-file-system-common.ts",
     "utils/memory-file-system.ts",
@@ -254,7 +274,7 @@ group("all") {
     ":issue_descriptions",
     ":mcp_lib",
     ":third_party",
-    ":third_party_index_bundle",
+    ":third_party_browser_bundle",
     ":third_party_formatter_worker_bundle",
     ":third_party_heap_snapshot_worker_bundle",
     ":third_party_index_bundle",

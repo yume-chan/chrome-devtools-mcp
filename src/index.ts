@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {BrowserManager} from './BrowserManager.js';
 import type {BrowserManagerLike} from './BrowserManager.js';
+import {BrowserManager} from './BrowserManager.js';
 import {ServerConfig} from './config/ServerConfig.js';
 import {loadIssueDescriptions} from './devtools/issueDescriptions.js';
 import {McpContext} from './McpContext.js';
@@ -23,10 +23,10 @@ import type {AnyToolDefinition} from './tools/ToolDefinition.js';
 import {createTools} from './tools/tools.js';
 import {logCruxDisclaimer} from './utils/disclaimers.js';
 import {logger} from './utils/logger.js';
-import {TaskRunner} from './utils/TaskRunner.js';
-import {VERSION} from './version.js';
 import type {Environment} from './utils/memory-file-system-common.js';
 import {memoryEnvironment} from './utils/memory-file-system.js';
+import {TaskRunner} from './utils/TaskRunner.js';
+import {VERSION} from './version.js';
 
 export {memoryFileSystem, memoryVolume} from './utils/memory-file-system.js';
 export {memoryEnvironment} from './utils/memory-file-system.js';
@@ -60,7 +60,7 @@ export class McpServer {
   #context: McpContext;
   /** Runs every tool call and config reload. */
   #taskRunner = new TaskRunner();
-  #heapSnapshotManager: HeapSnapshotManager;
+  #heapSnapshotManager = new HeapSnapshotManager(this.#taskRunner);
 
   #tools = new Map<string, ToolEntry>();
 
@@ -68,10 +68,6 @@ export class McpServer {
     this.#config = config;
     this.#browserManager = options.browserManager;
     const environment = options.environment ?? memoryEnvironment;
-    this.#heapSnapshotManager = new HeapSnapshotManager(
-      this.#taskRunner,
-      environment,
-    );
 
     this.server = new SdkMcpServer(
       {

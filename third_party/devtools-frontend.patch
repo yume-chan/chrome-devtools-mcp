@@ -3,18 +3,18 @@ index 3ab2ead1d19ee0c64890cea1b257d20f38019f11..a55facb6fb72bacf8fb2b0dcd5a0f916
 --- a/front_end/core/platform/HostRuntime.ts
 +++ b/front_end/core/platform/HostRuntime.ts
 @@ -18,26 +18,10 @@ export type {
- 
+
  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
  // @ts-ignore 'process' is not available when type-checking against browser types.
 -export const IS_NODE: boolean = typeof (process as unknown) !== 'undefined' && process.versions?.node !== null;
 +export const IS_NODE: boolean = false;
- 
+
 -export const IS_BROWSER: boolean =
 -    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 -    // @ts-ignore 'window' is not available when type-checking against node.js types.
 -    typeof window !== 'undefined' || (typeof self !== 'undefined' && typeof self.postMessage === 'function');
 +export const IS_BROWSER: boolean = true
- 
+
  export const HOST_RUNTIME: Api.HostRuntime.HostRuntime = await (async(): Promise<Api.HostRuntime.HostRuntime> => {
 -  // Check IS_BROWSER first: in some embedder environments, both IS_NODE
 -  // and IS_BROWSER can be true because `process` is available in renderer
@@ -38,10 +38,10 @@ index 62554cd8ce57f7345d54c7bafd65b34a9bc98b6f..4bf7488d636ca45b7f6ea1b768ef3417
 +++ b/front_end/models/issues_manager/MarkdownIssueDescription.ts
 @@ -71,7 +71,7 @@ export async function getFileContent(url: URL): Promise<string> {
  }
- 
+
  export async function getMarkdownFileContent(filename: string): Promise<string> {
 -  return await getFileContent(new URL(`descriptions/${filename}`, import.meta.url));
 +  throw new Error("unsupported")
  }
- 
+
  export async function createIssueDescriptionFromMarkdown(description: MarkdownIssueDescription):
