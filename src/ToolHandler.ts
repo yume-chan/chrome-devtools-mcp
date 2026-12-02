@@ -4,7 +4,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {isDeepStrictEqual} from 'node:util';
 import {categoryToFlagName} from './config/category-options.js';
 import type {ParsedArguments} from './config/mcp-options.js';
 import type {ReadonlyServerConfig} from './config/ServerConfig.js';
@@ -31,6 +30,7 @@ import {
   type ToolDefinition,
 } from './tools/ToolDefinition.js';
 import {getErrorMessage, toError} from './utils/errorHandling.js';
+import {isDeepStrictEqual} from './utils/deepEqual.js';
 import {logger} from './utils/logger.js';
 import {raceWithSignal} from './utils/raceWithSignal.js';
 import type {TaskQueue} from './utils/TaskRunner.js';

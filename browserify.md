@@ -124,6 +124,9 @@ changed file, not its transitive dependencies.
 - [src/config/mcp-options.ts](./src/config/mcp-options.ts) — Node: No direct
   Node imports. The OS-temp default and config-path resolution moved to
   Node-only config code.
+- [src/devtools/McpHostBindingAdapter.ts](./src/devtools/McpHostBindingAdapter.ts)
+  — Node: Uses `process.platform` only in Node; browser builds use
+  `navigator.platform` to report the host platform to DevTools.
 - [src/devtools/issueDescriptions.ts](./src/devtools/issueDescriptions.ts) —
   Node: No. Replaced filesystem enumeration/reads with the generated filename
   manifest; browsers fetch Markdown descriptions while Node uses text imports.

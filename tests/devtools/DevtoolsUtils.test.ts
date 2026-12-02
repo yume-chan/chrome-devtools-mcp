@@ -13,10 +13,49 @@ import {
   createTargetUniverse,
   SymbolizedError,
 } from '../../src/devtools/DevtoolsUtils.js';
+import {McpHostBindingAdapter} from '../../src/devtools/McpHostBindingAdapter.js';
 import {DevTools, type Protocol} from '../../src/third_party/browser.js';
 import {createMockCDPSession} from '../mocks.js';
 import {serverHooks} from '../server.js';
 import {html, withBrowser} from '../utils.js';
+
+describe('McpHostBindingAdapter', () => {
+  it('uses the browser navigator platform when process is unavailable', () => {
+    const processDescriptor = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'process',
+    );
+    const navigatorDescriptor = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'navigator',
+    );
+    try {
+      Object.defineProperty(globalThis, 'process', {
+        configurable: true,
+        value: undefined,
+      });
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: {platform: 'Win32'},
+      });
+      assert.strictEqual(
+        new McpHostBindingAdapter(async () => '').platform(),
+        'windows',
+      );
+    } finally {
+      if (processDescriptor) {
+        Object.defineProperty(globalThis, 'process', processDescriptor);
+      } else {
+        Reflect.deleteProperty(globalThis, 'process');
+      }
+      if (navigatorDescriptor) {
+        Object.defineProperty(globalThis, 'navigator', navigatorDescriptor);
+      } else {
+        Reflect.deleteProperty(globalThis, 'navigator');
+      }
+    }
+  });
+});
 
 describe('createTargetUniverse', () => {
   const server = serverHooks();

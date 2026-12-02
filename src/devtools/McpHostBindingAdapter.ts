@@ -239,14 +239,15 @@ export class McpHostBindingAdapter extends BaseMcpHostBindingAdapter {
   }
 
   override platform(): string {
-    switch (process.platform) {
-      case 'darwin':
-        return 'mac';
-      case 'win32':
-        return 'windows';
-      default:
-        return 'linux';
+    const platform =
+      typeof process === 'undefined' ? navigator.platform : process.platform;
+    if (platform === 'darwin' || platform.startsWith('Mac')) {
+      return 'mac';
     }
+    if (platform === 'win32' || platform.startsWith('Win')) {
+      return 'windows';
+    }
+    return 'linux';
   }
 
   override zoomFactor(): number {
