@@ -1370,8 +1370,10 @@ export class McpPage implements ContextPage {
       }
       const {cdpRequestId, cdpBackendNodeId} = await devtoolsPage.evaluate(
         async () => {
-          const UI = await eval("import('/bundled/ui/legacy/legacy.js')");
-          const SDK = await eval("import('/bundled/core/sdk/sdk.js')");
+          // @ts-expect-error no types
+          const UI = await import(/** @vite-ignore */ '/bundled/ui/legacy/legacy.js');
+          // @ts-expect-error no types
+          const SDK = await import(/** @vite-ignore */ '/bundled/core/sdk/sdk.js');
           const request = UI.Context.Context.instance().flavor(
             SDK.NetworkRequest.NetworkRequest,
           );

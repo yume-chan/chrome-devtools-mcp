@@ -49,13 +49,6 @@ export {FrameEvent} from 'puppeteer-core/internal/api/Frame.js';
 export {Deferred} from 'puppeteer-core/internal/util/Deferred.js';
 export {PUPPETEER_REVISIONS} from 'puppeteer-core/internal/revisions.js';
 export {createRemoteException} from 'puppeteer-core/internal/cdp/utils.js';
-export {
-  computeExecutablePath,
-  resolveDefaultUserDataDir,
-  detectBrowserPlatform,
-  Browser as BrowserEnum,
-  type ChromeReleaseChannel as BrowsersChromeReleaseChannel,
-} from '@puppeteer/browsers';
 
 DevToolsRoot.Runtime.experiments.register({
   name: DevToolsRoot.ExperimentNames.ExperimentName.INSTRUMENTATION_BREAKPOINTS,

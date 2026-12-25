@@ -20,8 +20,6 @@ export type {Flags, Result, RunnerResult, OutputMode};
 
 export type {YargsOptions, InferredOptionTypes} from './cli.js';
 export {URLPattern} from './urlpattern.js';
-// eslint-disable-next-line no-restricted-imports
-export {parse as parseJavaScript} from '../../third_party/devtools-frontend/front_end/third_party/acorn/acorn.js';
 export {
   McpServer,
   ProtocolError,

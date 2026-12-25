@@ -3,18 +3,18 @@ index 3ab2ead1d19ee0c64890cea1b257d20f38019f11..a55facb6fb72bacf8fb2b0dcd5a0f916
 --- a/front_end/core/platform/HostRuntime.ts
 +++ b/front_end/core/platform/HostRuntime.ts
 @@ -18,26 +18,10 @@ export type {
-
+ 
  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
  // @ts-ignore 'process' is not available when type-checking against browser types.
 -export const IS_NODE: boolean = typeof (process as unknown) !== 'undefined' && process.versions?.node !== null;
 +export const IS_NODE: boolean = false;
-
+ 
 -export const IS_BROWSER: boolean =
 -    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 -    // @ts-ignore 'window' is not available when type-checking against node.js types.
 -    typeof window !== 'undefined' || (typeof self !== 'undefined' && typeof self.postMessage === 'function');
 +export const IS_BROWSER: boolean = true
-
+ 
  export const HOST_RUNTIME: Api.HostRuntime.HostRuntime = await (async(): Promise<Api.HostRuntime.HostRuntime> => {
 -  // Check IS_BROWSER first: in some embedder environments, both IS_NODE
 -  // and IS_BROWSER can be true because `process` is available in renderer
@@ -32,16 +32,75 @@ index 3ab2ead1d19ee0c64890cea1b257d20f38019f11..a55facb6fb72bacf8fb2b0dcd5a0f916
 -  throw new Error('Unknown runtime!');
 +  return (await import('./browser/browser.js')).HostRuntime.HOST_RUNTIME;
  })();
+diff --git a/front_end/entrypoints/main/MainImpl.ts b/front_end/entrypoints/main/MainImpl.ts
+index f8a943a566c562c6923896e120da6b39da86d940..f1a11f7cad77e3ba1c664510e51eb43027b89dc1 100644
+--- a/front_end/entrypoints/main/MainImpl.ts
++++ b/front_end/entrypoints/main/MainImpl.ts
+@@ -486,29 +486,6 @@ export class MainImpl {
+     UI.ShortcutRegistry.ShortcutRegistry.instance({forceNew: true, actionRegistry: actionRegistryInstance});
+     this.#registerMessageSinkListener();
+ 
+-    // Initialize `GDPClient` and `UserBadges` for Google Developer Program integration
+-    if (Host.GdpClient.isGdpProfilesAvailable()) {
+-      void Host.GdpClient.GdpClient.instance().getProfile().then(getProfileResponse => {
+-        if (!getProfileResponse) {
+-          return;
+-        }
+-
+-        const {profile, isEligible} = getProfileResponse;
+-        const hasProfile = Boolean(profile);
+-        const contextString = hasProfile ? 'has-profile' :
+-            isEligible                   ? 'no-profile-and-eligible' :
+-                                           'no-profile-and-not-eligible';
+-        void VisualLogging.logFunctionCall('gdp-client-initialize', contextString);
+-      });
+-      void this.#universe.userBadges.initialize();
+-      this.#universe.userBadges.addEventListener(Badges.Events.BADGE_TRIGGERED, async ev => {
+-        loadedPanelCommonModule ??= await import('../../panels/common/common.js') as typeof PanelCommon;
+-        const badgeNotification = new loadedPanelCommonModule.BadgeNotification();
+-        const {badge, reason} = ev.data;
+-        void badgeNotification.present(badge, reason);
+-      });
+-    }
+-
+     MainImpl.timeEnd('Main._createAppUI');
+ 
+     const appProvider = UI.AppProvider.getRegisteredAppProviders()[0];
+diff --git a/front_end/foundation/Universe.ts b/front_end/foundation/Universe.ts
+index f45a4666cdfd0ce142ce4c4e1d113d3573152141..cfd9fbd38c88a19fd569e84dcc4290bfa9a72239 100644
+--- a/front_end/foundation/Universe.ts
++++ b/front_end/foundation/Universe.ts
+@@ -228,9 +228,6 @@ export class Universe {
+     const liveMetrics = new LiveMetrics.LiveMetrics(targetManager, settings, deviceModeModel);
+     context.set(LiveMetrics.LiveMetrics, liveMetrics);
+ 
+-    const userBadges = new Badges.UserBadges(settings, gdpClient, options.inspectorFrontendHost);
+-    context.set(Badges.UserBadges, userBadges);
+-
+     const aiHistoryStorage = new AiAssistance.AiHistoryStorage.AiHistoryStorage(settings);
+     context.set(AiAssistance.AiHistoryStorage.AiHistoryStorage, aiHistoryStorage);
+ 
+@@ -412,10 +409,6 @@ export class Universe {
+     return this.context.get(SDK.TargetManager.TargetManager);
+   }
+ 
+-  get userBadges(): Badges.UserBadges {
+-    return this.context.get(Badges.UserBadges);
+-  }
+-
+   get workspace(): Workspace.Workspace.WorkspaceImpl {
+     return this.context.get(Workspace.Workspace.WorkspaceImpl);
+   }
 diff --git a/front_end/models/issues_manager/MarkdownIssueDescription.ts b/front_end/models/issues_manager/MarkdownIssueDescription.ts
 index 62554cd8ce57f7345d54c7bafd65b34a9bc98b6f..4bf7488d636ca45b7f6ea1b768ef34173376ace1 100644
 --- a/front_end/models/issues_manager/MarkdownIssueDescription.ts
 +++ b/front_end/models/issues_manager/MarkdownIssueDescription.ts
 @@ -71,7 +71,7 @@ export async function getFileContent(url: URL): Promise<string> {
  }
-
+ 
  export async function getMarkdownFileContent(filename: string): Promise<string> {
 -  return await getFileContent(new URL(`descriptions/${filename}`, import.meta.url));
 +  throw new Error("unsupported")
  }
-
+ 
  export async function createIssueDescriptionFromMarkdown(description: MarkdownIssueDescription):

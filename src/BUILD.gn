@@ -107,7 +107,6 @@ third_party_bundle("third_party_index_bundle") {
 
 third_party_bundle("third_party_browser_bundle") {
   entrypoint_name = "browser"
-  node_require_shim = true
   external = [
     # Separate files in the same directory.
     "./index.js",
